@@ -1,0 +1,395 @@
+{
+  "name": "Orchestrator - ClickToClassify",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "click-to-classify-orchestrator",
+        "responseMode": "=onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -64,
+        0
+      ],
+      "id": "9084a4eb-b44d-4463-8a19-a291ffe116ee",
+      "name": "Webhook",
+      "webhookId": "2d5b1c16-8586-4b24-9f71-efc2c3cc4dba"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Webhook input: items[0].json = { headers, params, query, body: { rows: [...] } }\n\nconst root = items[0].json || {};\nconst body = root.body || {};\nconst rows = Array.isArray(body.rows) ? body.rows : [];\n\nreturn rows.map(entry => ({\n  json: {\n    name: entry.name || '',\n    linkedinUrl: entry.linkedinUrl || '',\n    rowId: entry.rowId,\n    forceRefresh: !!entry.forceRefresh\n  }\n}));\n\n\n\n\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "a8eff9c5-54ad-4a96-a26d-2d6b354397a5",
+      "name": "Explode Batch"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "4FPxDz56DpQdPtq1",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/4FPxDz56DpQdPtq1",
+          "cachedResultName": "Per Classifier"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        0
+      ],
+      "id": "db803c20-5171-415d-b190-6d2fb4a8c28e",
+      "name": "Run Classifier"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $json;\n\nreturn [\n  {\n    json: {\n      RowID: c.rowId,\n\n      Team: c.team || '',\n      Hierarchy: c.hierarchy || '',\n      Confidence: c.confidence ?? '',\n      Reasoning: c.reasoning || '',\n      Status: c.status || '',\n      Provenance: c.provenance || '',\n\n      'Last Run': new Date().toISOString(),\n      'Force Refresh': c.forceRefresh ?? false\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "48bec2b4-bde5-4c16-b74c-60ee4f36e7fe",
+      "name": "Prepare Sheet Row"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1n1e-lMrE8t8NvMV8sMtsNdhHyIDBkvvYPLMYa9OP7ls",
+          "mode": "list",
+          "cachedResultName": "Assignment ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1n1e-lMrE8t8NvMV8sMtsNdhHyIDBkvvYPLMYa9OP7ls/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1n1e-lMrE8t8NvMV8sMtsNdhHyIDBkvvYPLMYa9OP7ls/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "RowID": "={{ $json.RowID }}",
+            "Name ": "=",
+            "Hierarchy ": "={{ $json.Hierarchy }}",
+            "Team": "={{ $json.Team }}",
+            "Confidence": "={{ $json.Confidence }}",
+            "Reasoning": "={{ $json.Reasoning }}",
+            "Status": "={{ $json.Status }}",
+            "Provenance": "={{ $json.Provenance }}",
+            "Last Run": "={{new Date().toISOString()}}"
+          },
+          "matchingColumns": [
+            "RowID"
+          ],
+          "schema": [
+            {
+              "id": "Name ",
+              "displayName": "Name ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkedIn Url",
+              "displayName": "LinkedIn Url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Team",
+              "displayName": "Team",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Hierarchy ",
+              "displayName": "Hierarchy ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Reasoning",
+              "displayName": "Reasoning",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Provenance",
+              "displayName": "Provenance",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "RowID",
+              "displayName": "RowID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Run",
+              "displayName": "Last Run",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Force Refresh",
+              "displayName": "Force Refresh",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "0999d16b-1687-436a-a6c1-2e24b58a0234",
+      "name": "Update sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "TS9jOwoHfQ2AhEon",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same secret jo Apps Script me HMAC_SECRET hai\nconst secret = 'CHANGE_ME_TO_STRONG_SECRET';  // EXACT same string as in Code.gs\n\n// 1) Headers se signature nikalo\nconst headers = $json.headers || {};\nconst signature = headers['x-signature'] || headers['X-Signature'];\n\nif (!signature) {\n  throw new Error('Error::HMAC_MISSING');\n}\n\n// 2) Apps Script ne jis payload ko sign kiya tha\n// woh yahan $json.body hai:\nconst payload = $json.body;\nconst payloadString = JSON.stringify(payload);\n\n// 3) crypto import karne ki koshish karo\nlet crypto;\ntry {\n  crypto = require('crypto');\n} catch (e) {\n  // Agar crypto available nahi hai, to kam se kam header presence validate ho chuki,\n  // isliye body ko aage pass kar do.\n  return [{ json: payload }];\n}\n\n// 4) Expected signature calculate karo\nconst expected = crypto\n  .createHmac('sha256', secret)\n  .update(payloadString)\n  .digest('hex');\n\n// 5) Compare\nif (expected !== signature) {\n  throw new Error('Error::HMAC_INVALID');\n}\n\n// 6) Aage ke nodes ke liye sirf body forward karo (rows, timestamp, nonce)\nreturn [{ json: payload }];\n\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        0
+      ],
+      "id": "296d19b5-a085-4698-8910-a4461b467265",
+      "name": "Verify HMAC",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = Date.now();\nconst ts = $json.timestamp;\n\nif (!ts || now - ts > 2 * 60 * 1000) {\n  throw new Error('Error::STALE_REQUEST');\n}\n\nconst nonce = $json.nonce;\nif (!nonce) {\n  throw new Error('Error::NONCE_MISSING');\n}\n\nlet store = global.get('nonceStore');\nif (!store) store = {};\n\nif (store[nonce]) {\n  throw new Error('Error::REPLAY');\n}\n\nstore[nonce] = ts;\nglobal.set('nonceStore', store);\n\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        0
+      ],
+      "id": "61f33022-d9b4-44a4-b3ca-2385976ea72d",
+      "name": "Replay guard",
+      "disabled": true
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "aiproductassignment.app.n8n.cloud",
+            "user-agent": "Mozilla/5.0 (compatible; Google-Apps-Script; beanserver; +https://script.google.com; id: UAEmdDd9x4G6RgsQOCeqIrcxFZOS9b-jYXw)",
+            "content-length": "112",
+            "accept-encoding": "gzip, br",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "34.98.136.5",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "US",
+            "cf-ray": "9acc0f21135b0830-IAD",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "x-forwarded-for": "34.98.136.5, 172.70.38.178",
+            "x-forwarded-host": "aiproductassignment.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-gwc-35-6969fc8dbc-tdj8z",
+            "x-is-trusted": "yes",
+            "x-real-ip": "34.98.136.5"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "batch": [
+              {
+                "name": "Ishan Chhabra",
+                "linkedinUrl": "linkedin.com/in/ishanchhabra",
+                "rowId": 1,
+                "forceRefresh": false
+              }
+            ]
+          },
+          "webhookUrl": "https://aiproductassignment.app.n8n.cloud/webhook/click-to-classify-orchestrator",
+          "executionMode": "production"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explode Batch": {
+      "main": [
+        [
+          {
+            "node": "Run Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Classifier": {
+      "main": [
+        [
+          {
+            "node": "Prepare Sheet Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Row": {
+      "main": [
+        [
+          {
+            "node": "Update sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC": {
+      "main": [
+        [
+          {
+            "node": "Replay guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay guard": {
+      "main": [
+        [
+          {
+            "node": "Explode Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4342b1e9-4ead-43b2-ad05-326ccb412ed4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "96ce2083c9b9c469f95b44cdf9567344309cb7050313605259d577060462376c"
+  },
+  "id": "eJLy7z4LeZTLrwyg",
+  "tags": []
+}

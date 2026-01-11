@@ -1,0 +1,175 @@
+{
+  "name": "Per Classifier",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const data = item.json || {};\n\n  return {\n    json: {\n      name: data.name || '',\n      linkedinUrl: data.linkedinUrl || '',\n      rowId: data.rowId,\n      forceRefresh: data.forceRefresh\n    }\n  };\n});\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "25a14ce8-e62b-443a-8bca-4b55acdd9106",
+      "name": "Input Normalizer"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar-pro\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You extract structured employment history from public professional profiles. Always respond with strict JSON only.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Given this person:\\nName: {{$json.name}}\\nLinkedIn URL: {{$json.linkedinUrl}}\\nReturn strict JSON:\\n{\\n  \\\"current_title\\\": \\\"...\\\",\\n  \\\"current_company\\\": \\\"...\\\",\\n  \\\"history\\\": [\\n    {\\\"title\\\": \\\"...\\\", \\\"company\\\": \\\"...\\\", \\\"start\\\": \\\"YYYY-MM\\\", \\\"end\\\": \\\"YYYY-MM or null\\\"}\\n  ]\\n}\"\n    }\n  ],\n  \"max_tokens\": 512,\n  \"temperature\": 0.1\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "df4f40ae-2775-4f0e-8d4d-5bb936eabd88",
+      "name": "Perplexity Enrich"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const res = item.json;\n\n  // Typical Perplexity response pattern:\n  // res.choices[0].message.content contains JSON text\n  let rawContent = '';\n  try {\n    rawContent = res.choices[0].message.content;\n  } catch (e) {\n    rawContent = '{}';\n  }\n\n  let parsed;\n  try {\n    parsed = JSON.parse(rawContent);\n  } catch (e) {\n    // If parsing fails, return minimal structure\n    parsed = {\n      current_title: null,\n      current_company: null,\n      history: []\n    };\n  }\n\n  return {\n    json: {\n      current_title: parsed.current_title || null,\n      current_company: parsed.current_company || null,\n      history: parsed.history || []\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "fe949033-b6f1-4baa-9a8b-ef4f1a932355",
+      "name": "Parse History"
+    },
+    {
+      "parameters": {
+        "jsCode": "function normalizeTitle(title) {\n  if (!title) return '';\n  let t = title.toLowerCase();\n\n  t = t.replace(/sr\\./g, 'senior');\n  t = t.replace(/c\\/s/g, 'customer success');\n\n  return t;\n}\n\nfunction detectTeam(title) {\n  const t = normalizeTitle(title);\n\n  if (t.includes('sales') || t.includes('account executive') || t.includes('business development')) return 'Sales';\n  if (t.includes('customer success') || t.includes('csm') || t.includes('support')) return 'CS';\n  if (t.includes('marketing') || t.includes('growth')) return 'Marketing';\n  if (t.includes('product manager') || t.includes('product owner')) return 'Product';\n  if (t.includes('engineer') || t.includes('developer') || t.includes('software')) return 'Engineering';\n  if (t.includes('finance') || t.includes('fp&a') || t.includes('accountant')) return 'Finance';\n  if (t.includes('hr') || t.includes('talent') || t.includes('people ')) return 'HR/People';\n  if (t.includes('design') || t.includes('ux') || t.includes('ui')) return 'Design/UX';\n  if (t.includes('ops') || t.includes('operations') || t.includes('revops')) return 'RevOps/Ops';\n  if (t.includes('support') || t.includes('helpdesk')) return 'Support';\n\n  return 'Other';\n}\n\nfunction detectHierarchy(title) {\n  const t = normalizeTitle(title);\n\n  if (t.includes('vp') || t.includes('vice president') || t.includes('chief') || t.includes('cto') || t.includes('ceo') || t.includes('head of') || t.includes('director')) {\n    return 'Leader/Exec';\n  }\n\n  if (t.includes('manager') || t.includes('lead') || t.includes('head')) {\n    return 'Manager';\n  }\n\n  return 'IC';\n}\n\nreturn items.map(item => {\n  const d = item.json || {};\n\n  const title = d.current_title || '';\n  const team = detectTeam(title);\n  const hierarchy = detectHierarchy(title);\n\n  let confidence = 0.8;\n  if (team === 'Other') confidence = 0.5;\n\n  return {\n    json: {\n      // input se sab carry forward\n      name: d.name,\n      linkedinUrl: d.linkedinUrl,\n      rowId: d.rowId,\n      forceRefresh: d.forceRefresh,\n\n      // enrichment fields\n      current_title: d.current_title,\n      current_company: d.current_company,\n      history: d.history || [],\n\n      team,\n      hierarchy,\n      confidence,\n      reasoning: `Classified based on current title: \"${title}\"`\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "e4269a03-733b-4bd4-9e85-831e309e41ef",
+      "name": "Rule Classifier"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const d = item.json || {};\n\n  // Yahan tak aate-aatē 'Rule Classifier' ne team/hierarchy/confidence set kar diye hone chahiye.\n  // Agar nahi bhi kiye, to default values use ho jayengi.\n  const team = d.team || 'Other';\n  const hierarchy = d.hierarchy || 'IC';\n  const confidence = d.confidence ?? 0.7;\n  const reasoning = d.reasoning || 'Rule-based classification';\n\n  return {\n    json: {\n      // ye 4 fields Orchestrator se aaye the → unko carry forward karo\n      rowId: d.rowId,\n      name: d.name ?? d.Name ?? null,\n      linkedinUrl: d.linkedinUrl || null,\n      forceRefresh: d.forceRefresh ?? false,\n\n      // classifier outputs\n      team,\n      hierarchy,\n      confidence,\n      reasoning,\n      status: 'Done',\n      provenance: 'Primary',\n\n      current_title: d.current_title || '',\n      current_company: d.current_company || '',\n      history: Array.isArray(d.history) ? d.history : []\n    }\n  };\n});\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "f375b490-6ca1-41f1-969b-4d67cce823ff",
+      "name": "Build Classifier Output"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "Name"
+            },
+            {
+              "name": "linkedinUrl"
+            },
+            {
+              "name": "rowId",
+              "type": "number"
+            },
+            {
+              "name": "forceRefresh",
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "50196a0e-aacf-41c2-b6c6-347cf3b9f124",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Input Normalizer": {
+      "main": [
+        [
+          {
+            "node": "Perplexity Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perplexity Enrich": {
+      "main": [
+        [
+          {
+            "node": "Parse History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse History": {
+      "main": [
+        [
+          {
+            "node": "Rule Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rule Classifier": {
+      "main": [
+        [
+          {
+            "node": "Build Classifier Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "703ddf00-cf09-4c2f-a470-6a8c9d21483e",
+  "meta": {
+    "instanceId": "96ce2083c9b9c469f95b44cdf9567344309cb7050313605259d577060462376c"
+  },
+  "id": "4FPxDz56DpQdPtq1",
+  "tags": []
+}
